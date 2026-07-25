@@ -1,0 +1,16 @@
+[project]
+name = "queuectl"
+version = "0.1.0"
+description = "A CLI-driven, crash-safe background job queue with retries, backoff and a dead letter queue."
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+queuectl = "queuectl.cli:main"
+
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["queuectl*"]
