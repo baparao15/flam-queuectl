@@ -1,0 +1,4 @@
+# The queuectl shim is executed by bash on the reviewer's machine. A CRLF
+# line ending there produces "bad interpreter: /bin/bash^M", so force LF for
+# everything regardless of the checkout platform.
+* text=auto eol=lf
