@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Run queuectl straight from a clone, with no install step.
+# `pip install -e .` also provides a `queuectl` entry point; this shim exists
+# so a reviewer can clone and run immediately.
+set -euo pipefail
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export PYTHONPATH="$DIR/src${PYTHONPATH:+:$PYTHONPATH}"
+exec python3 -m queuectl "$@"

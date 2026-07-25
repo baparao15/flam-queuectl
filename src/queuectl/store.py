@@ -33,8 +33,10 @@ from queuectl.models import (
 MAX_BACKOFF_SECONDS = 3600.0
 
 #: Longest a worker row may go without a heartbeat before we treat the process
-#: as gone. Generous relative to heartbeat_interval to tolerate a slow machine.
-WORKER_STALE_AFTER = 45.0
+#: as gone. Four missed beats at the default heartbeat_interval of 5s -- long
+#: enough to tolerate a loaded machine, short enough that `status` stops
+#: reporting a killed worker quickly.
+WORKER_STALE_AFTER = 20.0
 
 
 # --------------------------------------------------------------------------
@@ -188,16 +190,16 @@ def renew_lease(
 # --------------------------------------------------------------------------
 
 
-def complete_job(
-    conn: sqlite3.Connection, job_id: str, exit_code: int, output: str = ""
-) -> None:
+def complete_job(conn: sqlite3.Connection, job_id: str, exit_code: int) -> None:
+    """Mark a successful attempt. last_error is cleared: it describes the most
+    recent *failure*, and there no longer is a relevant one."""
     timestamp = now()
     with write_tx(conn):
         conn.execute(
             "UPDATE jobs SET state = ?, attempts = attempts + 1, "
             "updated_at = ?, worker_id = NULL, lease_expires_at = NULL, "
-            "last_exit_code = ?, last_error = ? WHERE id = ?",
-            (COMPLETED, timestamp, exit_code, output or None, job_id),
+            "last_exit_code = ?, last_error = NULL WHERE id = ?",
+            (COMPLETED, timestamp, exit_code, job_id),
         )
 
 

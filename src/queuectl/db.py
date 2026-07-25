@@ -16,7 +16,10 @@ from typing import Iterator
 
 SCHEMA_VERSION = 1
 
-SCHEMA = """
+# Kept as individual statements rather than one script: executescript() issues
+# an implicit COMMIT, which would silently end the transaction write_tx opened.
+SCHEMA_STATEMENTS = (
+    """
 CREATE TABLE IF NOT EXISTS jobs (
     id               TEXT PRIMARY KEY,
     command          TEXT    NOT NULL,
@@ -35,11 +38,11 @@ CREATE TABLE IF NOT EXISTS jobs (
     reclaims         INTEGER NOT NULL DEFAULT 0,
     last_exit_code   INTEGER,
     last_error       TEXT
-);
-
-CREATE INDEX IF NOT EXISTS idx_jobs_claimable ON jobs (state, available_at);
-CREATE INDEX IF NOT EXISTS idx_jobs_lease     ON jobs (state, lease_expires_at);
-
+)
+""",
+    "CREATE INDEX IF NOT EXISTS idx_jobs_claimable ON jobs (state, available_at)",
+    "CREATE INDEX IF NOT EXISTS idx_jobs_lease ON jobs (state, lease_expires_at)",
+    """
 CREATE TABLE IF NOT EXISTS workers (
     id             TEXT PRIMARY KEY,
     pid            INTEGER NOT NULL,
@@ -48,13 +51,15 @@ CREATE TABLE IF NOT EXISTS workers (
     last_heartbeat REAL    NOT NULL,
     stop_requested INTEGER NOT NULL DEFAULT 0,
     current_job    TEXT
-);
-
+)
+""",
+    """
 CREATE TABLE IF NOT EXISTS config (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
-);
-"""
+)
+""",
+)
 
 
 def home() -> Path:
@@ -95,7 +100,8 @@ def init_schema(conn: sqlite3.Connection) -> None:
     if conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION:
         return
     with write_tx(conn):
-        conn.executescript(SCHEMA)
+        for statement in SCHEMA_STATEMENTS:
+            conn.execute(statement)
         conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
 
 
