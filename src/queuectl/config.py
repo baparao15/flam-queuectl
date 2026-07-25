@@ -10,6 +10,7 @@ import sqlite3
 from typing import Any, Dict
 
 from queuectl.db import write_tx
+from queuectl.errors import InvalidConfig
 
 #: name -> (default, parser). Only these keys are accepted; a typo should be a
 #: loud error rather than a silently ignored setting.
@@ -36,7 +37,7 @@ def normalize(key: str) -> str:
     normalized = key.strip().lower().replace("-", "_")
     if normalized not in SETTINGS:
         valid = ", ".join(sorted(k.replace("_", "-") for k in SETTINGS))
-        raise KeyError(f"unknown config key {key!r} (valid keys: {valid})")
+        raise InvalidConfig(f"unknown config key {key!r} (valid keys: {valid})")
     return normalized
 
 
@@ -57,7 +58,14 @@ def get(conn: sqlite3.Connection, key: str) -> Any:
 def set_(conn: sqlite3.Connection, key: str, value: str) -> Any:
     normalized = normalize(key)
     _, parse = SETTINGS[normalized]
-    parsed = parse(value)  # reject garbage at write time, not at read time
+    # Reject garbage at write time rather than silently falling back to the
+    # default on every later read.
+    try:
+        parsed = parse(value)
+    except (TypeError, ValueError):
+        raise InvalidConfig(
+            f"invalid value {value!r} for {key}: expected {parse.__name__}"
+        )
     with write_tx(conn):
         conn.execute(
             "INSERT INTO config (key, value) VALUES (?, ?) "

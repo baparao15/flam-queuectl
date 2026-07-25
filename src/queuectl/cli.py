@@ -325,10 +325,6 @@ def main(argv: Optional[List[str]] = None) -> int:
     except QueueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-    except KeyError as exc:
-        # config.normalize raises KeyError for unknown settings.
-        print(f"error: {exc.args[0]}", file=sys.stderr)
-        return 1
     except KeyboardInterrupt:
         return 130
     except BrokenPipeError:

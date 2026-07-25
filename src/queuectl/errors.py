@@ -17,3 +17,7 @@ class DuplicateJob(QueueError):
 
 class JobNotFound(QueueError):
     pass
+
+
+class InvalidConfig(QueueError):
+    pass
