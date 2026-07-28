@@ -6,8 +6,7 @@ and crash recovery that survives `SIGKILL`.
 
 Python 3.9+, standard library only — no runtime dependencies.
 
-> **Demo recording:** _TODO — add link before submitting. Run `./demo.sh`
-> with a screen recorder running; it is a scripted ~2 minute walkthrough._
+> **Demo recording:** _<add link here>_
 
 ---
 
@@ -264,22 +263,6 @@ job held `worker stop` for 7.9s and ended `completed`). What cannot be
 exercised on Windows is `SIGTERM` delivered *mid-job*, because `os.kill` maps
 to `TerminateProcess` and kills outright. Re-run this suite on Linux before
 relying on that path; see the closing section of DECISIONS.md.
-
----
-
-## Demo
-
-`demo.sh` is a scripted ~2 minute walkthrough covering config, enqueue,
-backoff, the DLQ, `dlq retry`, a hard-killed worker recovering, and graceful
-shutdown. Start a screen recorder and run:
-
-```bash
-./demo.sh
-```
-
-It resets the queue first, so it is safe to re-run until you get a take you
-like. It lowers `lease-ttl` to 5s so crash recovery is watchable on camera;
-the shipped default of 30s is what the 31s worst case refers to.
 
 ---
 
