@@ -49,6 +49,9 @@ def _print_job_table(jobs: List[Dict[str, Any]]) -> None:
 
 def cmd_enqueue(args: argparse.Namespace) -> int:
     raw = sys.stdin.read() if args.spec == "-" else args.spec
+    # PowerShell's pipeline prefixes redirected text with a UTF-8 BOM, which
+    # json.loads rejects. Harmless to strip unconditionally.
+    raw = raw.lstrip("\ufeff")
     try:
         spec = json.loads(raw)
     except json.JSONDecodeError as exc:
