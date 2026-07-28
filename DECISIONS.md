@@ -349,9 +349,20 @@ Stated plainly rather than discovered in review:
 - **Job output beyond a 2000-character tail of the last failure is
   discarded** (`worker.py:37`). Enough to diagnose from `dlq list`, not a
   substitute for real log capture.
-- **The POSIX signal paths are argued, not measured.** This was developed on
-  Windows, where `os.kill` cannot express "graceful SIGTERM"; the automated
-  tests exercise graceful stop through the DB flag and simulate `SIGKILL` with
-  `TerminateProcess`, which is faithful (no handler runs) but not the same
-  syscall. The `SIGTERM`-during-a-job path is covered by reasoning, not by a
-  green test, and it is the first thing I would re-verify on Linux.
+- **One signal path is verified, one is still only argued.** This was
+  developed on Windows. What *is* demonstrated there:
+
+  - **SIGINT (Ctrl+C) reaches the handler and shuts down cleanly.** A real
+    `worker start --count 3` session logs `signal 2, finishing current job`
+    followed by `stopped` for all three workers, then `all workers stopped`.
+  - **A graceful stop finishes the in-flight job.** With an 8s job running,
+    `worker stop` issued from another process blocked for 7.9s and the job
+    ended `completed`, not abandoned.
+  - **SIGKILL recovery**, simulated with `TerminateProcess` — faithful in that
+    no handler runs, though not the same syscall.
+
+  What is *not* verified: **`SIGTERM` delivered mid-job on POSIX**. Windows
+  maps `os.kill(pid, SIGTERM)` to `TerminateProcess`, which kills outright, so
+  the combination "signal arrives while a command is running, worker still
+  finishes it" cannot be exercised here — the two halves are each verified
+  separately but not together. It is the first thing to re-run on Linux.

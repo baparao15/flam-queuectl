@@ -257,13 +257,13 @@ Each scenario runs against its own throwaway `QUEUECTL_HOME`.
 **Last run:** all 5 scenarios pass; the exactly-once scenario also verified at
 200 jobs across 8 worker processes.
 
-**Platform caveat:** this was developed on Windows, where `os.kill` cannot
-express a graceful `SIGTERM` (it maps to `TerminateProcess`). The tests
-therefore exercise graceful shutdown through the database stop flag and
-simulate `SIGKILL` with `TerminateProcess` — faithful in that no handler runs,
-but not the same syscall. The POSIX `SIGTERM`-during-a-job path is reasoned
-about rather than covered by a green test; see the closing section of
-DECISIONS.md.
+**Platform caveat:** this was developed on Windows. Ctrl+C (SIGINT) is
+verified there — workers log `signal 2, finishing current job` and exit
+cleanly — and a graceful stop is verified to finish the in-flight job (an 8s
+job held `worker stop` for 7.9s and ended `completed`). What cannot be
+exercised on Windows is `SIGTERM` delivered *mid-job*, because `os.kill` maps
+to `TerminateProcess` and kills outright. Re-run this suite on Linux before
+relying on that path; see the closing section of DECISIONS.md.
 
 ---
 
