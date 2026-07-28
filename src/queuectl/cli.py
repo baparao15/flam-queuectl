@@ -48,21 +48,40 @@ def _print_job_table(jobs: List[Dict[str, Any]]) -> None:
 
 
 def cmd_enqueue(args: argparse.Namespace) -> int:
-    raw = sys.stdin.read() if args.spec == "-" else args.spec
-    # PowerShell's pipeline prefixes redirected text with a UTF-8 BOM, which
-    # json.loads rejects. Harmless to strip unconditionally.
-    raw = raw.lstrip("\ufeff").strip()
-    # A POSIX shell strips the single quotes in
-    #     enqueue '{"id":"job1"}'
-    # before we ever see the argument, but cmd.exe passes them through
-    # literally. Accepting them makes the documented command work verbatim on
-    # both; JSON can never legitimately start with a quote character.
-    if len(raw) >= 2 and raw[0] == "'" and raw[-1] == "'":
-        raw = raw[1:-1]
-    try:
-        spec = json.loads(raw)
-    except json.JSONDecodeError as exc:
-        raise QueueError(f"invalid JSON job spec: {exc}")
+    if args.command is not None:
+        if args.spec is not None:
+            raise QueueError(
+                "give either a JSON spec or --command, not both"
+            )
+        # Flag form: no JSON, so no shell-quoting differences between bash,
+        # cmd.exe and PowerShell.
+        spec = {"command": args.command}
+        if args.id is not None:
+            spec["id"] = args.id
+        if args.max_retries is not None:
+            spec["max_retries"] = args.max_retries
+        if args.priority is not None:
+            spec["priority"] = args.priority
+    else:
+        if args.spec is None:
+            raise QueueError(
+                "provide a JSON job spec, '-' to read stdin, or use --command"
+            )
+        raw = sys.stdin.read() if args.spec == "-" else args.spec
+        # PowerShell's pipeline prefixes redirected text with a UTF-8 BOM,
+        # which json.loads rejects. Harmless to strip unconditionally.
+        raw = raw.lstrip("\ufeff").strip()
+        # A POSIX shell strips the single quotes in
+        #     enqueue '{"id":"job1"}'
+        # before we ever see the argument, but cmd.exe passes them through
+        # literally. Accepting them makes the documented command work verbatim
+        # on both; JSON can never legitimately start with a quote character.
+        if len(raw) >= 2 and raw[0] == "'" and raw[-1] == "'":
+            raw = raw[1:-1]
+        try:
+            spec = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise QueueError(f"invalid JSON job spec: {exc}")
 
     conn = connect()
     try:
@@ -257,9 +276,26 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     enqueue = subparsers.add_parser(
-        "enqueue", help="add a job from a JSON spec (use '-' to read stdin)"
+        "enqueue",
+        help="add a job from a JSON spec or from --command flags",
+        description=(
+            "Add a job. The JSON form matches the assignment's interface; the "
+            "--command form avoids shell quoting differences entirely and is "
+            "the easier option on Windows."
+        ),
     )
-    enqueue.add_argument("spec", help='e.g. \'{"id":"job1","command":"sleep 2"}\'')
+    enqueue.add_argument(
+        "spec",
+        nargs="?",
+        help='e.g. \'{"id":"job1","command":"sleep 2"}\', or \'-\' to read stdin',
+    )
+    enqueue.add_argument("--command", help="the shell command to run")
+    enqueue.add_argument("--id", help="job id (default: generated)")
+    enqueue.add_argument(
+        "--max-retries", type=int, dest="max_retries",
+        help="override the configured retry budget for this job",
+    )
+    enqueue.add_argument("--priority", type=int, help="higher runs first")
     enqueue.add_argument("--json", action="store_true", help="print the job as JSON")
     enqueue.set_defaults(func=cmd_enqueue)
 

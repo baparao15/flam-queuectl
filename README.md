@@ -47,11 +47,13 @@ differences worth knowing:
 |---|---|---|---|
 | Invoke | `./queuectl` | `.\queuectl` | `.\queuectl` |
 | JSON spec | `'{"id":"a","command":"echo hi"}'` | `"{\"id\":\"a\",\"command\":\"echo hi\"}"` | `'{""id"":""a"",""command"":""echo hi""}'` |
+| Flag form | `--id a --command "echo hi"` | *(identical)* | *(identical)* |
 
 The `.\` prefix is required in CMD when `NoDefaultCurrentDirectoryInExePath`
-is set, which is the Windows default. The quoting differs because neither CMD
-nor PowerShell passes inner double quotes through the way a POSIX shell does —
-the JSON is identical, only the escaping changes.
+is set, which is the Windows default. The JSON quoting differs because neither
+CMD nor PowerShell passes inner double quotes through the way a POSIX shell
+does — the JSON itself is identical, only the escaping changes. **On Windows,
+prefer the flag form** and the problem disappears.
 
 Windows is a development convenience, not the target: `os.kill` there maps to
 `TerminateProcess`, so a graceful `SIGTERM` cannot be expressed. `worker stop`
@@ -64,13 +66,22 @@ still finishes. See the platform caveat under Testing.
 
 ### Enqueue
 
+Two equivalent forms. The JSON spec matches the assignment's interface:
+
 ```bash
 ./queuectl enqueue '{"id":"job1","command":"echo hello"}'
 ```
 
+The flag form does the same thing without any JSON, so it behaves identically
+in bash, cmd.exe and PowerShell:
+
+```bash
+./queuectl enqueue --id job1 --command "echo hello"
+```
+
 `id` is optional (a short random one is generated), `command` is required.
-`max_retries` and `priority` may be set per job. Pass `-` to read the spec
-from stdin.
+`--max-retries` and `--priority` may be set per job. Pass `-` as the spec to
+read JSON from stdin.
 
 ### Run workers
 
