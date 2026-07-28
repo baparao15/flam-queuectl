@@ -51,7 +51,14 @@ def cmd_enqueue(args: argparse.Namespace) -> int:
     raw = sys.stdin.read() if args.spec == "-" else args.spec
     # PowerShell's pipeline prefixes redirected text with a UTF-8 BOM, which
     # json.loads rejects. Harmless to strip unconditionally.
-    raw = raw.lstrip("\ufeff")
+    raw = raw.lstrip("\ufeff").strip()
+    # A POSIX shell strips the single quotes in
+    #     enqueue '{"id":"job1"}'
+    # before we ever see the argument, but cmd.exe passes them through
+    # literally. Accepting them makes the documented command work verbatim on
+    # both; JSON can never legitimately start with a quote character.
+    if len(raw) >= 2 and raw[0] == "'" and raw[-1] == "'":
+        raw = raw[1:-1]
     try:
         spec = json.loads(raw)
     except json.JSONDecodeError as exc:

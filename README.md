@@ -6,7 +6,8 @@ and crash recovery that survives `SIGKILL`.
 
 Python 3.9+, standard library only — no runtime dependencies.
 
-> **Demo recording:** _TODO — add link before submitting._
+> **Demo recording:** _TODO — add link before submitting. Run `./demo.sh`
+> with a screen recorder running; it is a scripted ~2 minute walkthrough._
 
 ---
 
@@ -36,6 +37,26 @@ Override with `QUEUECTL_HOME`:
 ```bash
 QUEUECTL_HOME=/tmp/myqueue ./queuectl status
 ```
+
+### Running on Windows
+
+The graded path is bash + `python3`. The CLI also runs on Windows, with two
+differences worth knowing:
+
+| | bash / Git Bash | Windows CMD | PowerShell |
+|---|---|---|---|
+| Invoke | `./queuectl` | `.\queuectl` | `.\queuectl` |
+| JSON spec | `'{"id":"a","command":"echo hi"}'` | `"{\"id\":\"a\",\"command\":\"echo hi\"}"` | `'{""id"":""a"",""command"":""echo hi""}'` |
+
+The `.\` prefix is required in CMD when `NoDefaultCurrentDirectoryInExePath`
+is set, which is the Windows default. The quoting differs because neither CMD
+nor PowerShell passes inner double quotes through the way a POSIX shell does —
+the JSON is identical, only the escaping changes.
+
+Windows is a development convenience, not the target: `os.kill` there maps to
+`TerminateProcess`, so a graceful `SIGTERM` cannot be expressed. `worker stop`
+still shuts down gracefully via the database stop flag, and the in-flight job
+still finishes. See the platform caveat under Testing.
 
 ---
 
@@ -235,17 +256,37 @@ DECISIONS.md.
 
 ---
 
+## Demo
+
+`demo.sh` is a scripted ~2 minute walkthrough covering config, enqueue,
+backoff, the DLQ, `dlq retry`, a hard-killed worker recovering, and graceful
+shutdown. Start a screen recorder and run:
+
+```bash
+./demo.sh
+```
+
+It resets the queue first, so it is safe to re-run until you get a take you
+like. It lowers `lease-ttl` to 5s so crash recovery is watchable on camera;
+the shipped default of 30s is what the 31s worst case refers to.
+
+---
+
 ## Manual crash test
 
 ```bash
-./queuectl enqueue '{"id":"slow","command":"sleep 30"}'
-./queuectl worker start --count 1        # terminal 1
+./queuectl enqueue '{"id":"slow","command":"sleep 45"}'
+./queuectl worker start --count 1        # terminal 1, blocks
 
 # terminal 2:
 ./queuectl list --state processing        # slow is running
-pkill -9 -f "queuectl worker"             # hard kill, no cleanup
+pkill -9 -f "queuectl worker"             # hard kill, no cleanup runs
 ./queuectl list --state processing        # still stranded in processing
-./queuectl worker start --count 1         # terminal 1 again
+./queuectl worker start --count 1         # restart in terminal 1
 # within ~31s:
-./queuectl status                         # reclaimed, then completed
+./queuectl list --state processing --json # reclaims: 1, and a new worker_id
 ```
+
+On Windows use `taskkill /F /PID <pid>` instead of `pkill` — Git Bash's `kill`
+operates on MSYS PIDs and cannot signal a native Windows process. Get the PID
+from `queuectl status`.
