@@ -6,14 +6,13 @@ and crash recovery that survives `SIGKILL`.
 
 Python 3.9+, standard library only — no runtime dependencies.
 
-> **Demo recording:** _<add link here>_
 
 ---
 
 ## Setup
 
 ```bash
-git clone <repo-url> && cd queuectl
+git clone <repo-url> 
 ```
 
 Run it straight from the clone (no install):
